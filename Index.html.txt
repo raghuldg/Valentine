@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Will You Be My Valentine? 💘</title>
+
+<style>
+  :root{
+    --pink1:#ffd1dc;
+    --pink2:#fff0f5;
+    --hot:#ff4d6d;
+    --hot2:#ff8fab;
+    --text:#1f2937;
+  }
+  *{box-sizing:border-box}
+
+  body{
+    margin:0;
+    height:100vh;
+    display:grid;
+    place-items:center;
+    background:linear-gradient(135deg,var(--pink1),var(--pink2));
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial;
+    overflow:hidden;
+    color:var(--text);
+  }
+
+  .card{
+    width:min(92vw,560px);
+    max-height:92vh;           /* IMPORTANT: keep everything readable */
+    overflow:auto;             /* IMPORTANT: if YES gets huge, content still accessible */
+    background:rgba(255,255,255,.94);
+    border-radius:26px;
+    box-shadow:0 15px 45px rgba(0,0,0,.18);
+    padding:28px 22px 22px;
+    text-align:center;
+    position:relative;
+  }
+
+  h1{
+    margin:0 0 8px;
+    font-size:clamp(24px,3.6vw,34px);
+  }
+
+  .subtitle{
+    margin:0 0 18px;
+    opacity:.8;
+    font-size:14px;
+  }
+
+  /* Buttons area */
+  .controls{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    gap:14px;
+    flex-wrap:wrap;
+    padding:14px 10px;
+    border-radius:18px;
+    background:rgba(255, 77, 109, 0.06);
+    border:1px solid rgba(255, 77, 109, 0.12);
+    margin:0 auto;
+    max-width:520px;
+  }
+
+  button{
+    border:none;
+    border-radius:999px;
+    padding:14px 22px;
+    font-size:16px;
+    cursor:pointer;
+    box-shadow:0 8px 18px rgba(0,0,0,.12);
+    font-weight:800;
+    transition:transform .18s ease, filter .2s ease;
+    touch-action:manipulation;
+  }
+  button:active{transform:scale(.98)}
+
+  /* KEY FIX:
+     YES grows visually (scale) AND we reserve space via this wrapper (JS sets its size). */
+  .yesWrap{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    width:180px;     /* base reserved size (will grow via JS) */
+    height:70px;     /* base reserved size (will grow via JS) */
+    flex: 0 0 auto;
+  }
+
+  #yes{
+    background:linear-gradient(135deg,var(--hot),var(--hot2));
+    color:white;
+    transform-origin:center;
+  }
+
+  #no{
+    background:white;
+    color:var(--hot);
+    border:2px solid rgba(255,77,109,.55);
+    position:fixed;   /* moves around the screen */
+    z-index:9999;
+  }
+
+  /* Status area always below and always readable */
+  .statusBox{
+    margin-top:16px;
+    padding:12px 14px;
+    border-radius:16px;
+    background:rgba(31,41,55,0.04);
+    border:1px solid rgba(31,41,55,0.08);
+    min-height:72px; /* slightly bigger so it never looks cramped */
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .status{
+    margin:0;
+    font-weight:750;
+    font-size:15px;
+    line-height:1.35;
+  }
+
+  .hint{
+    margin-top:10px;
+    font-size:12px;
+    opacity:.7;
+  }
+
+  .final{
+    position:fixed;
+    inset:0;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+    background:linear-gradient(135deg,var(--hot),var(--hot2));
+    color:white;
+    font-size:clamp(28px,5vw,54px);
+    text-align:center;
+    padding:22px;
+  }
+</style>
+</head>
+
+<body>
+  <div class="card">
+    <h1>Will you be my Valentine? 💘</h1>
+    <div class="subtitle" id="subtitle">(Choose wisely 😇)</div>
+
+    <div class="controls" id="controls">
+      <div class="yesWrap" id="yesWrap">
+        <button id="yes">YES 💖</button>
+      </div>
+      <button id="no">NO 🙅‍♀️</button>
+    </div>
+
+    <div class="statusBox">
+      <p class="status" id="status">Go on… click NO if you dare 😈</p>
+    </div>
+
+    <div class="hint">NO is clickable — it moves after you click it.</div>
+  </div>
+
+<script>
+  const yesBtn = document.getElementById("yes");
+  const noBtn = document.getElementById("no");
+  const statusEl = document.getElementById("status");
+  const subtitleEl = document.getElementById("subtitle");
+  const yesWrap = document.getElementById("yesWrap");
+  const controls = document.getElementById("controls");
+
+  const lines = [
+    "Are you sure? 🥺",
+    "Really sure?? 😳",
+    "Like… REALLY really sure?? 😭",
+    "Wait—did you misclick?? 👀",
+    "Okay but imagine saying YES though 😌",
+    "My heart just did a Windows restart 💔🖥️",
+    "This is emotional damage 😤",
+    "I’m telling the group chat 📸😈",
+    "If you press NO again, I will combust 🔥",
+    "Last warning ⚠️ YES is about to get HUGE 💥",
+    "Final FINAL chance… don’t do this 😭",
+    "Too late. You activated BIG YES mode 💖👑"
+  ];
+
+  let noCount = 0;
+  let yesScale = 1;
+
+  function rand(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function clamp(n,min,max){ return Math.max(min,Math.min(max,n)); }
+
+  // The REAL fix: reserve layout space as YES grows.
+  // Base reserved size for YES area:
+  const BASE_W = 180;
+  const BASE_H = 70;
+
+  function applyYesScale(scale){
+    // Visual scale
+    yesBtn.style.transform = `scale(${scale})`;
+
+    // Reserve space in layout so it DOES NOT overlap status text
+    // Add a little extra so it feels roomy.
+    const reservedW = Math.round(BASE_W * (0.85 + scale * 0.75));
+    const reservedH = Math.round(BASE_H * (0.90 + scale * 0.85));
+
+    yesWrap.style.width  = reservedW + "px";
+    yesWrap.style.height = reservedH + "px";
+  }
+
+  // Place NO near the controls initially (so it doesn't appear random)
+  function initNo(){
+    const r = controls.getBoundingClientRect();
+    noBtn.style.left = (r.left + r.width/2 + 170) + "px";
+    noBtn.style.top  = (r.top  + r.height/2 - 18) + "px";
+  }
+
+  // Move NO nearby (not off-screen)
+  function moveNo(){
+    const padding = 16;
+    const rect = noBtn.getBoundingClientRect();
+    const w = rect.width || 120;
+    const h = rect.height || 52;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    let currentLeft = parseFloat(noBtn.style.left) || (vw/2);
+    let currentTop  = parseFloat(noBtn.style.top)  || (vh/2);
+
+    const jump = 180;
+    let x = currentLeft + rand(-jump, jump);
+    let y = currentTop  + rand(-jump, jump);
+
+    x = clamp(x, padding, vw - w - padding);
+    y = clamp(y, padding, vh - h - padding);
+
+    noBtn.style.transition = "left .18s ease, top .18s ease";
+    noBtn.style.left = x + "px";
+    noBtn.style.top  = y + "px";
+  }
+
+  // Start state
+  applyYesScale(yesScale);
+  initNo();
+
+  noBtn.addEventListener("click", () => {
+    statusEl.textContent = lines[Math.min(noCount, lines.length - 1)];
+    noCount++;
+
+    // Growth: readable early, dramatic late
+    const bump = (noCount < 6) ? 0.22 : (noCount < 9) ? 0.35 : 0.60;
+
+    // IMPORTANT: you can raise this, but big values will make the card scroll (still readable!)
+    yesScale = clamp(yesScale + bump, 1, 5.5);
+    applyYesScale(yesScale);
+
+    if (noCount === 4) subtitleEl.textContent = "Okay… suspicious 😭";
+    if (noCount === 8) subtitleEl.textContent = "This is turning into a crime scene 💔";
+    if (noCount >= 10) subtitleEl.textContent = "BIG YES MODE ACTIVATED 💖";
+
+    setTimeout(moveNo, 220);
+  });
+
+  yesBtn.addEventListener("click", () => {
+    document.body.innerHTML = `
+      <div class="final">
+        YAYYYYY 💖💖💖<br>
+        You’re my Valentine 🥹✨
+        <div style="font-size:18px;margin-top:14px;font-weight:650;opacity:.95">
+          Now come here for a hug 🫶
+        </div>
+      </div>
+    `;
+  });
+
+  window.addEventListener("resize", () => {
+    // re-init positions and keep NO visible
+    initNo();
+    moveNo();
+  });
+</script>
+</body>
+</html>
